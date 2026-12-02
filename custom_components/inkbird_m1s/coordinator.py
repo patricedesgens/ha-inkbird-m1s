@@ -25,7 +25,8 @@ from .const import (
     DOMAIN,
     SCAN_INTERVAL,
 )
-from .tuya_cloud import DEFAULT_REGION, TuyaCloud, TuyaCloudError, TuyaDevice, inkbird_login
+from .email_login import login_any
+from .tuya_cloud import DEFAULT_REGION, TuyaCloud, TuyaCloudError, TuyaDevice
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -46,20 +47,15 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     async def _login(self) -> TuyaCloud:
         if self._cloud and getattr(self._cloud, "_sid", None):
             return self._cloud
-        session = async_get_clientsession(self.hass)
         data = self._entry.data
-        user_data = await inkbird_login(
-            session, data[CONF_EMAIL], password=data[CONF_PASSWORD],
+        self._cloud = await login_any(
+            async_get_clientsession(self.hass),
+            data[CONF_EMAIL],
+            data[CONF_PASSWORD],
+            region=data.get(CONF_REGION, DEFAULT_REGION),
             country_code=data.get(CONF_COUNTRY_CODE, "1"),
         )
-        user = user_data.get("user", {}) or {}
-        tuya_uid = user.get("tuyaUid") or user.get("thirdUid")
-        if not tuya_uid:
-            raise UpdateFailed("Connexion Inkbird OK, mais aucun compte Tuya lié")
-        cloud = TuyaCloud(session, region=data.get(CONF_REGION, DEFAULT_REGION))
-        await cloud.login_with_tuya_uid(data.get(CONF_COUNTRY_CODE, "1"), tuya_uid)
-        self._cloud = cloud
-        return cloud
+        return self._cloud
 
     async def _refresh_device_list(self, cloud: TuyaCloud) -> None:
         devices = await cloud.list_devices()

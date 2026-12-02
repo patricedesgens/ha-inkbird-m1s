@@ -10,7 +10,8 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .const import CONF_COUNTRY_CODE, CONF_EMAIL, CONF_PASSWORD, CONF_REGION, DOMAIN
-from .tuya_cloud import DEFAULT_REGION, REGIONS, TuyaCloudError, login_and_list_devices
+from .email_login import login_any
+from .tuya_cloud import DEFAULT_REGION, REGIONS, TuyaCloudError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -34,13 +35,14 @@ class InkbirdM1SConfigFlow(ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(user_input[CONF_EMAIL].strip().lower())
             self._abort_if_unique_id_configured()
             try:
-                _, devices = await login_and_list_devices(
+                cloud = await login_any(
                     async_get_clientsession(self.hass),
                     user_input[CONF_EMAIL].strip(),
-                    password=user_input[CONF_PASSWORD],
+                    user_input[CONF_PASSWORD],
                     region=user_input[CONF_REGION],
                     country_code=user_input[CONF_COUNTRY_CODE].strip(),
                 )
+                devices = await cloud.list_devices()
             except TuyaCloudError as err:
                 _LOGGER.warning("Connexion Inkbird échouée : %s", err)
                 errors["base"] = "cannot_connect"
