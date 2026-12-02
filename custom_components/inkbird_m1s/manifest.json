@@ -1,0 +1,13 @@
+{
+  "domain": "inkbird_m1s",
+  "name": "Inkbird M1S",
+  "version": "0.1.0",
+  "integration_type": "hub",
+  "config_flow": true,
+  "documentation": "https://github.com/errrrata/hacs-inkbird-wifi",
+  "issue_tracker": "https://github.com/errrrata/hacs-inkbird-wifi/issues",
+  "requirements": ["pycryptodome>=3.0"],
+  "dependencies": [],
+  "codeowners": [],
+  "iot_class": "cloud_polling"
+}
