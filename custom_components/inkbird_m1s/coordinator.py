@@ -123,6 +123,7 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         self._devices: dict[str, TuyaDevice] = {}
         self._devices_ts: float = 0.0
         self._probe_ts: dict[str, float] = {}
+        self._cloud_retry_ts: float = 0.0
 
     # --- cache local persistant ---
     @property
@@ -210,7 +211,8 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         # 2) CLOUD seulement si nécessaire
         list_stale = not self._devices or time.monotonic() - self._devices_ts > DEVICE_LIST_INTERVAL
         missing = [d for d in self._devices if d not in result] if self._devices else []
-        if list_stale or missing or not result:
+        cloud_backoff = bool(result) and time.monotonic() < self._cloud_retry_ts
+        if (list_stale or missing or not result) and not cloud_backoff:
             try:
                 cloud = await self._login()
                 if list_stale:
@@ -223,11 +225,13 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                         "name": dev.name, "product_id": dev.product_id, "online": online,
                         "dps": dps, "record": record, "path": "cloud",
                     }
-            except TuyaCloudError as err:
+            except Exception as err:  # noqa: BLE001  (Internet coupé = erreurs réseau aiohttp/timeout)
                 self._cloud = None
                 if not result:
-                    raise UpdateFailed(f"Ni local ni cloud : {err}") from err
-                _LOGGER.debug("Cloud indisponible, données locales seulement : %s", err)
+                    raise UpdateFailed(f"Ni local ni cloud : {err!r}") from err
+                # Le local fonctionne : on ne réessaie pas le cloud avant 10 min
+                self._cloud_retry_ts = time.monotonic() + _PROBE_RETRY
+                _LOGGER.info("Cloud indisponible (%r) — lecture locale seulement", err)
 
         # 3) Tenter de passer en LOCAL les appareils encore lus par le cloud
         for dev_id, dev in self._devices.items():
