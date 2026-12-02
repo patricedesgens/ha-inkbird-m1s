@@ -1,7 +1,7 @@
 """Intégration Inkbird M1S (passerelle Wi-Fi + thermomètre de piscine IBS-P01R).
 
-Basée sur le client cloud de errrrata/hacs-inkbird-wifi (IM-03-W),
-adaptée pour lire tous les appareils du compte Inkbird sans filtre de modèle.
+Lecture locale (protocole Tuya LAN) en priorité ; le cloud de l'app INKBIRD
+sert à obtenir la clé locale et de secours.
 """
 from __future__ import annotations
 

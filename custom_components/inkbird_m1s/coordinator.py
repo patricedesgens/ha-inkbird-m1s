@@ -28,8 +28,7 @@ from .const import (
     DOMAIN,
     SCAN_INTERVAL,
 )
-from .email_login import login_any
-from .tuya_cloud import DEFAULT_REGION, TuyaCloud, TuyaCloudError, TuyaDevice
+from .tuya_api import DEFAULT_REGION, TuyaApiError, TuyaClient, TuyaDevice, connect
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -119,7 +118,7 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
             update_interval=timedelta(seconds=SCAN_INTERVAL),
         )
         self._entry = entry
-        self._cloud: TuyaCloud | None = None
+        self._cloud: TuyaClient | None = None
         self._devices: dict[str, TuyaDevice] = {}
         self._devices_ts: float = 0.0
         self._probe_ts: dict[str, float] = {}
@@ -136,11 +135,11 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         )
 
     # --- cloud ---
-    async def _login(self) -> TuyaCloud:
-        if self._cloud and getattr(self._cloud, "_sid", None):
+    async def _login(self) -> TuyaClient:
+        if self._cloud and self._cloud.logged_in:
             return self._cloud
         data = self._entry.data
-        self._cloud = await login_any(
+        self._cloud = await connect(
             async_get_clientsession(self.hass),
             data[CONF_EMAIL],
             data[CONF_PASSWORD],
@@ -149,7 +148,7 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         )
         return self._cloud
 
-    async def _refresh_device_list(self, cloud: TuyaCloud) -> None:
+    async def _refresh_device_list(self, cloud: TuyaClient) -> None:
         devices = await cloud.list_devices()
         self._devices = {d.dev_id: d for d in devices if d.dev_id}
         self._devices_ts = time.monotonic()
@@ -169,18 +168,18 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         if changed:
             self._save_cache(cache)
 
-    async def _cloud_dps(self, cloud: TuyaCloud, dev_id: str) -> tuple[dict, bool, dict]:
+    async def _cloud_dps(self, cloud: TuyaClient, dev_id: str) -> tuple[dict, bool, dict]:
         dev = self._devices.get(dev_id)
         record: dict[str, Any] = dict((dev.raw if dev else None) or {})
         online = dev.online if dev else False
         dps: dict[str, Any] = {}
         try:
-            r = await cloud._call("tuya.m.device.get", "1.0", {"devId": dev_id})  # noqa: SLF001
+            r = await cloud.get_device(dev_id)
             if isinstance(r, dict):
                 dps = dict(r.get("dps") or {})
                 online = bool(r.get("isOnline", online))
                 record.update({k: v for k, v in r.items() if k != "dps"})
-        except TuyaCloudError as err:
+        except TuyaApiError as err:
             _LOGGER.debug("Cloud : lecture de %s impossible : %s", dev_id, err)
             dps = dict(record.get("dps") or {})
             self._cloud = None
