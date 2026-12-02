@@ -19,12 +19,16 @@ from homeassistant.components.sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import PERCENTAGE, EntityCategory, UnitOfTemperature
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
 from .coordinator import InkbirdM1SCoordinator
+
+# HA 2026.8+ : via_device est déprécié au profit de via_device_id
+_HAS_VIA_DEVICE_ID = "via_device_id" in getattr(DeviceInfo, "__annotations__", {})
 
 
 def _decode_hints(value: Any) -> dict[str, Any]:
@@ -126,14 +130,25 @@ async def async_setup_entry(
             if dev_id not in known_devices:
                 known_devices.add(dev_id)
                 new.append(InkbirdOnlineSensor(coordinator, dev_id))
-            for ch, chinfo in decode_channels(info.get("dps", {})).items():
+            channels = decode_channels(info.get("dps", {}))
+            gw_id: str | None = None
+            if channels:
+                # La passerelle doit exister avant les sondes qui passent par elle
+                gw_id = dr.async_get(hass).async_get_or_create(
+                    config_entry_id=entry.entry_id,
+                    identifiers={(DOMAIN, dev_id)},
+                    name=info.get("name") or dev_id,
+                    manufacturer="Inkbird",
+                    model=info.get("product_id") or None,
+                ).id
+            for ch, chinfo in channels.items():
                 for key in ("temperature", "battery", "temperature_ext", "humidity"):
                     if chinfo.get(key) is None:
                         continue
                     ckey = (dev_id, f"ch{ch}_{key}")
                     if ckey not in known:
                         known.add(ckey)
-                        new.append(InkbirdChannelSensor(coordinator, dev_id, ch, key, chinfo["name"]))
+                        new.append(InkbirdChannelSensor(coordinator, dev_id, ch, key, chinfo["name"], gw_id))
             for dp in info.get("dps", {}):
                 key = (dev_id, str(dp))
                 if key not in known:
@@ -244,7 +259,10 @@ class InkbirdChannelSensor(CoordinatorEntity[InkbirdM1SCoordinator], SensorEntit
     _attr_has_entity_name = True
     _attr_state_class = SensorStateClass.MEASUREMENT
 
-    def __init__(self, coordinator: InkbirdM1SCoordinator, dev_id: str, ch: int, key: str, ch_name: str) -> None:
+    def __init__(
+        self, coordinator: InkbirdM1SCoordinator, dev_id: str, ch: int, key: str,
+        ch_name: str, gw_device_id: str | None = None,
+    ) -> None:
         super().__init__(coordinator)
         self._dev_id = dev_id
         self._ch = ch
@@ -263,8 +281,11 @@ class InkbirdChannelSensor(CoordinatorEntity[InkbirdM1SCoordinator], SensorEntit
             name=ch_name,
             manufacturer="Inkbird",
             model="IBS-P01R",
-            via_device=(DOMAIN, dev_id),
         )
+        if _HAS_VIA_DEVICE_ID and gw_device_id:
+            self._attr_device_info["via_device_id"] = gw_device_id
+        else:
+            self._attr_device_info["via_device"] = (DOMAIN, dev_id)
 
     @property
     def _chinfo(self) -> dict[str, Any] | None:
