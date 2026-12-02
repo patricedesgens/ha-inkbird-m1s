@@ -1,7 +1,7 @@
 # Inkbird M1S — Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
-![Version](https://img.shields.io/badge/version-0.4.1-blue)
+![Version](https://img.shields.io/badge/version-0.5.0-blue)
 ![IoT class](https://img.shields.io/badge/IoT-local%20first-brightgreen)
 
 **[Français](#français) · [English](#english)**
@@ -242,8 +242,12 @@ See / voir [CHANGELOG.md](CHANGELOG.md).
 
 ## Credits / Crédits
 
-- The Tuya consumer-cloud client (`tuya_cloud.py`: request signing, encryption, INKBIRD app constants) comes from **[errrrata/hacs-inkbird-wifi](https://github.com/errrrata/hacs-inkbird-wifi)**, an integration for the IM-03-W gateway. Thanks for the reverse-engineering work.
-- Le client cloud Tuya (`tuya_cloud.py`) provient de **errrrata/hacs-inkbird-wifi**. Tout le reste est propre à ce projet : connexion par courriel, décodage IBS-M1S/IBS-P01R, mode local, cache, reprise sans Internet et capteurs.
+- Thanks to **[errrrata/hacs-inkbird-wifi](https://github.com/errrrata/hacs-inkbird-wifi)** (IM-03-W gateway) for the reverse-engineering of the INKBIRD app's Tuya API, which made this project possible. Since 0.5.0 the cloud client (`tuya_api.py`) is an independent implementation; no code from that repository remains.
+- Merci à **errrrata/hacs-inkbird-wifi** pour le travail d'analyse de l'API Tuya de l'app INKBIRD. Depuis la 0.5.0, le client cloud (`tuya_api.py`) est une implémentation indépendante : il ne reste plus de code de ce dépôt.
 - Local protocol / protocole local : [tinytuya](https://github.com/jasonacox/tinytuya).
+
+## License / Licence
+
+[MIT](LICENSE)
 
 *Not affiliated with INKBIRD or Tuya. / Non affilié à INKBIRD ni à Tuya.*

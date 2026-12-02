@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0 — 2026-12-02
+
+**FR**
+- **Nouveau client cloud** (`tuya_api.py`), réécrit de zéro. Les requêtes envoyées sont identiques, vérifiées paramètre par paramètre ; seul le code change.
+- Retrait du « pont uid » et des appels au serveur INKBIRD. Le pont créait un compte Tuya vide distinct ; seule la connexion par courriel est conservée.
+- Projet sous **licence MIT**.
+- `via_device_id` sur HA 2026.8+ (avertissement de dépréciation corrigé), avec repli `via_device` sur les versions plus anciennes.
+- Icône de l'intégration (`brand/`, HA 2026.3+) et validations GitHub (Hassfest + HACS).
+
+**EN**
+- **New cloud client** (`tuya_api.py`), rewritten from scratch. Requests on the wire are identical, checked parameter by parameter; only the code changes.
+- Removed the "uid bridge" and the INKBIRD backend calls. The bridge created a separate empty Tuya account; only email login is kept.
+- Project is now **MIT-licensed**.
+- `via_device_id` on HA 2026.8+ (deprecation warning fixed), with a `via_device` fallback on older versions.
+- Integration icon (`brand/`, HA 2026.3+) and GitHub validation (Hassfest + HACS).
+
 ## 0.4.1 — 2026-12-02
 
 **FR**
