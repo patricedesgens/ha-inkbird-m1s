@@ -188,6 +188,7 @@ class InkbirdOnlineSensor(_Base):
         return {
             "dev_id": self._dev_id,
             "product_id": self._info.get("product_id"),
+            "chemin": self._info.get("path"),
             "fiche": {k: v for k, v in rec.items() if not isinstance(v, (dict, list)) or k in ("dpName", "schemaExt")},
         }
 
@@ -279,3 +280,8 @@ class InkbirdChannelSensor(CoordinatorEntity[InkbirdM1SCoordinator], SensorEntit
     def native_value(self) -> float | int | None:
         ci = self._chinfo
         return ci.get(self._key) if ci else None
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        info = (self.coordinator.data or {}).get(self._dev_id, {})
+        return {"chemin": info.get("path")}
