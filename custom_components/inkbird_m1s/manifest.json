@@ -4,10 +4,15 @@
   "version": "0.4.1",
   "integration_type": "hub",
   "config_flow": true,
-  "documentation": "https://github.com/errrrata/hacs-inkbird-wifi",
-  "issue_tracker": "https://github.com/errrrata/hacs-inkbird-wifi/issues",
-  "requirements": ["pycryptodome>=3.0", "tinytuya>=1.13.0"],
+  "documentation": "https://github.com/patricedesgens/ha-inkbird-m1s",
+  "issue_tracker": "https://github.com/patricedesgens/ha-inkbird-m1s/issues",
+  "requirements": [
+    "pycryptodome>=3.0",
+    "tinytuya>=1.13.0"
+  ],
   "dependencies": [],
-  "codeowners": [],
-  "iot_class": "cloud_polling"
+  "codeowners": [
+    "@patricedesgens"
+  ],
+  "iot_class": "local_polling"
 }
