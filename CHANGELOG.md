@@ -1,0 +1,59 @@
+# Changelog
+
+## 0.4.1 — 2026-12-02
+
+**FR**
+- **Correction :** une vraie coupure d'Internet (erreur réseau ou délai dépassé) n'était pas interceptée. Une heure après la coupure, à la vérification de la liste d'appareils, les capteurs passaient à « indisponible » même si la passerelle répondait en local. Toute erreur du cloud est maintenant interceptée : la lecture locale continue et le cloud n'est retenté qu'aux 10 minutes.
+- L'erreur « Ni local ni cloud » n'est levée que si les deux chemins échouent en même temps.
+
+**EN**
+- **Fix:** a real Internet outage (network error or timeout) was not caught. One hour after the outage, at the device-list check, sensors became unavailable even though the gateway answered locally. Any cloud error is now caught: local polling continues and the cloud is retried only every 10 minutes.
+- "Neither local nor cloud" is raised only when both paths fail at the same time.
+
+## 0.4.0 — 2026-12-02
+
+**FR**
+- **Mode local (Tuya LAN)** avec tinytuya : découverte UDP, détection automatique du protocole (3.5 / 3.4 / 3.3 / 3.1), lecture locale toutes les 60 s.
+- **Cache persistant** (IP, clé locale, version) dans l'entrée de configuration : la lecture reste locale après un redémarrage, même sans Internet.
+- Le cloud ne sert plus qu'à la liste d'appareils (1×/h) et en secours. La clé locale est mise à jour automatiquement si l'appareil est ré-appairé.
+- Nouvelle IP retrouvée automatiquement si la passerelle change d'adresse.
+- Attribut `chemin` (`local` / `cloud`) sur tous les capteurs.
+
+**EN**
+- **Local mode (Tuya LAN)** with tinytuya: UDP discovery, automatic protocol detection (3.5 / 3.4 / 3.3 / 3.1), local polling every 60 s.
+- **Persistent cache** (IP, local key, version) in the config entry: polling stays local after a restart, even without Internet.
+- The cloud is now used only for the device list (hourly) and as a fallback. The local key is updated automatically if the device is re-paired.
+- A new IP is found automatically if the gateway's address changes.
+- `chemin` attribute (`local` / `cloud`) on every sensor.
+
+## 0.3.0
+
+**FR**
+- Décodage du DP 114 (`ch_rtd1`) de l'IBS-M1S : température, pile, et sonde externe ou humidité si présentes.
+- Noms des canaux lus dans les DP 118 à 122.
+- Un appareil par sonde (ex. « Pool sensor », modèle IBS-P01R) relié à la passerelle.
+- Capteur « Infos appareil » pour le diagnostic. Les secrets sont retirés des attributs.
+- Les capteurs DP bruts sont désactivés par défaut.
+
+**EN**
+- IBS-M1S DP 114 (`ch_rtd1`) decoding: temperature, battery, and external probe or humidity when present.
+- Channel names read from DPs 118 to 122.
+- One device per probe (e.g. "Pool sensor", model IBS-P01R) linked to the gateway.
+- "Device info" sensor for diagnostics. Secrets are stripped from attributes.
+- Raw DP sensors are disabled by default.
+
+## 0.2.0
+
+**FR**
+- **Connexion par courriel** au compte de l'app INKBIRD (`*.m.user.email.password.login`), avec repli sur l'ancienne méthode par uid. La méthode par uid créait un compte Tuya vide distinct, d'où « aucun appareil » en 0.1.
+
+**EN**
+- **Email login** to the INKBIRD app account (`*.m.user.email.password.login`), with fallback to the old uid method. The uid method created a separate empty Tuya account, hence "no devices" in 0.1.
+
+## 0.1.0
+
+**FR**
+- Version de découverte, basée sur le client cloud de errrrata/hacs-inkbird-wifi sans filtre de modèle : un capteur par DP pour identifier les données de la M1S.
+
+**EN**
+- Discovery release, based on the errrrata/hacs-inkbird-wifi cloud client without the model filter: one sensor per DP to identify the M1S data.
