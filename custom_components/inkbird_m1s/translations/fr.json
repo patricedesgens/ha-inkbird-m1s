@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Compte INKBIRD",
+        "description": "Connecte-toi avec le courriel et le mot de passe de l'app INKBIRD. Canada : code pays 1, région US.\n\n{details}",
+        "data": {
+          "email": "Courriel",
+          "password": "Mot de passe",
+          "country_code": "Code pays (1 = Canada/É.-U.)",
+          "region": "Région Tuya"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Connexion refusée par Inkbird/Tuya. Vérifie le courriel, le mot de passe, le code pays et la région.",
+      "no_devices": "Connexion réussie, mais aucun appareil trouvé dans ce compte. Vérifie que la M1S est bien dans l'app INKBIRD avec ce même compte, puis regarde le journal (inkbird_m1s).",
+      "unknown": "Erreur inattendue, voir le journal."
+    },
+    "abort": {
+      "already_configured": "Ce compte est déjà configuré."
+    }
+  }
+}

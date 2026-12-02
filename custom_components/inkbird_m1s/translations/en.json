@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "INKBIRD account",
+        "description": "Sign in with your INKBIRD app email and password. Canada: country code 1, region US.\n\n{details}",
+        "data": {
+          "email": "Email",
+          "password": "Password",
+          "country_code": "Country code (1 = Canada/US)",
+          "region": "Tuya region"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Login rejected. Check email, password, country code and region.",
+      "no_devices": "Logged in, but no devices found on this account. Check the HA log (inkbird_m1s).",
+      "unknown": "Unexpected error, see the log."
+    },
+    "abort": {
+      "already_configured": "This account is already configured."
+    }
+  }
+}
