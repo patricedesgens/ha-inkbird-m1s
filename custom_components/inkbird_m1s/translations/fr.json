@@ -10,15 +10,24 @@
           "country_code": "Code pays (1 = Canada/É.-U.)",
           "region": "Région Tuya"
         }
+      },
+      "reauth_confirm": {
+        "title": "Mot de passe INKBIRD",
+        "description": "Le cloud INKBIRD a refusé le mot de passe enregistré pour {email}. Entre le mot de passe actuel de ton compte de l'app INKBIRD.\n\n{details}",
+        "data": {
+          "password": "Mot de passe"
+        }
       }
     },
     "error": {
-      "cannot_connect": "Connexion refusée par Inkbird/Tuya. Vérifie le courriel, le mot de passe, le code pays et la région.",
+      "invalid_auth": "Connexion refusée par Inkbird/Tuya. Vérifie le courriel, le mot de passe, le code pays et la région.",
+      "cannot_connect": "Impossible de joindre le cloud Inkbird/Tuya. Vérifie la connexion Internet et réessaie.",
       "no_devices": "Connexion réussie, mais aucun appareil trouvé dans ce compte. Vérifie que la M1S est bien dans l'app INKBIRD avec ce même compte, puis regarde le journal (inkbird_m1s).",
       "unknown": "Erreur inattendue, voir le journal."
     },
     "abort": {
-      "already_configured": "Ce compte est déjà configuré."
+      "already_configured": "Ce compte est déjà configuré.",
+      "reauth_successful": "Mot de passe mis à jour."
     }
   }
 }

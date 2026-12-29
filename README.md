@@ -1,7 +1,7 @@
 # Inkbird M1S — Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
-![Version](https://img.shields.io/badge/version-0.5.0-blue)
+![Version](https://img.shields.io/badge/version-0.5.1-blue)
 ![IoT class](https://img.shields.io/badge/IoT-local%20first-brightgreen)
 
 **[Français](#français) · [English](#english)**
@@ -107,7 +107,7 @@ Les DP 118 à 122 contiennent le nom des canaux.
 | Passerelle Wi-Fi | IBS-M1S | `ojlc1dnjbrybk7di` | ✅ local (protocole 3.3) et cloud |
 | Thermomètre de piscine | IBS-P01R | — | ✅ température + pile |
 
-D'autres sondes Inkbird appairées à la M1S devraient fonctionner : le décodage gère plusieurs canaux. Ouvre une *issue* avec le `product_id` et les champs `dpName` / `schemaExt` de l'attribut `fiche` du capteur « Infos appareil ». Retire `ip`, `lat` et `lon` s'ils y figurent.
+D'autres sondes Inkbird appairées à la M1S devraient fonctionner : le décodage gère plusieurs canaux. Ouvre une *issue* avec le `product_id` et les champs `dpName` / `schemaExt` de l'attribut `fiche` du capteur « Infos appareil ». Depuis la 0.5.1, cet attribut ne contient plus que quelques champs techniques : ni adresse IP, ni coordonnées, ni identifiants.
 
 ### Dépannage
 
@@ -218,7 +218,7 @@ DPs 118 to 122 hold the channel names.
 | Wi-Fi gateway | IBS-M1S | `ojlc1dnjbrybk7di` | ✅ local (protocol 3.3) and cloud |
 | Pool thermometer | IBS-P01R | — | ✅ temperature + battery |
 
-Other Inkbird probes paired to the M1S should work, since the decoder handles multiple channels. Please open an issue with the `product_id` and the `dpName` / `schemaExt` fields of the `fiche` attribute of the "Infos appareil" sensor. Remove `ip`, `lat` and `lon` if present.
+Other Inkbird probes paired to the M1S should work, since the decoder handles multiple channels. Please open an issue with the `product_id` and the `dpName` / `schemaExt` fields of the `fiche` attribute of the "Infos appareil" sensor. Since 0.5.1 this attribute only holds a few technical fields: no IP address, no coordinates, no identifiers.
 
 ### Troubleshooting
 

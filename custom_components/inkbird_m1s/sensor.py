@@ -180,8 +180,14 @@ class _Base(CoordinatorEntity[InkbirdM1SCoordinator], SensorEntity):
         return (self.coordinator.data or {}).get(self._dev_id, {})
 
 
+# Seuls champs de la fiche du cloud recopiés dans les attributs (utiles pour ajouter
+# le support d'une nouvelle sonde). Tout le reste (ip, lat, lon, uuid, mac, clés...)
+# reste en mémoire et n'est jamais exposé ni enregistré dans l'historique.
+_FICHE_KEYS = ("dpName", "schema", "schemaExt", "category", "categoryCode", "pv", "bv", "verSw")
+
+
 class InkbirdOnlineSensor(_Base):
-    """État en ligne + fiche complète de l'appareil (pour le diagnostic)."""
+    """État en ligne + quelques champs de la fiche de l'appareil (pour le diagnostic)."""
 
     _attr_entity_category = EntityCategory.DIAGNOSTIC
     _attr_icon = "mdi:information-outline"
@@ -197,14 +203,14 @@ class InkbirdOnlineSensor(_Base):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        rec = dict(self._info.get("record") or {})
-        for secret in ("localKey", "local_key", "secKey", "sid"):
-            rec.pop(secret, None)
+        rec = self._info.get("record") or {}
         return {
             "dev_id": self._dev_id,
             "product_id": self._info.get("product_id"),
             "chemin": self._info.get("path"),
-            "fiche": {k: v for k, v in rec.items() if not isinstance(v, (dict, list)) or k in ("dpName", "schemaExt")},
+            # Liste blanche : rien d'autre de la fiche du cloud n'est exposé (ni IP,
+            # ni coordonnées GPS, ni uuid, ni adresse MAC, ni clés).
+            "fiche": {k: rec[k] for k in _FICHE_KEYS if k in rec},
         }
 
 

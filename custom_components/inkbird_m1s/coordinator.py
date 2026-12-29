@@ -6,6 +6,8 @@
 - Quand le local répond, l'IP, la clé et la version sont mémorisées dans l'entrée :
   après un redémarrage, la lecture reste locale même sans Internet.
 - Le cloud ne sert ensuite qu'à rafraîchir la liste (1 fois par heure) ou en secours.
+- Identifiants refusés par le cloud : on arrête de se reconnecter et on demande une
+  réauthentification. Erreur réseau : nouveaux essais de plus en plus espacés.
 """
 from __future__ import annotations
 
@@ -16,6 +18,7 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -28,7 +31,14 @@ from .const import (
     DOMAIN,
     SCAN_INTERVAL,
 )
-from .tuya_api import DEFAULT_REGION, TuyaApiError, TuyaClient, TuyaDevice, connect
+from .tuya_api import (
+    DEFAULT_REGION,
+    TuyaApiError,
+    TuyaAuthError,
+    TuyaClient,
+    TuyaDevice,
+    connect,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,6 +46,7 @@ CONF_LAN_CACHE = "lan_cache"
 RTD_DP = "114"
 _VERSIONS = (3.5, 3.4, 3.3, 3.1)
 _PROBE_RETRY = 600  # secondes entre deux recherches locales qui ont échoué
+_CLOUD_BACKOFF_MAX = 3600  # délai maximal entre deux essais du cloud après des erreurs réseau
 
 
 # ----------------------------------------------------------------------------
@@ -123,6 +134,8 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         self._devices_ts: float = 0.0
         self._probe_ts: dict[str, float] = {}
         self._cloud_retry_ts: float = 0.0
+        self._cloud_failures: int = 0
+        self._auth_failed: bool = False
 
     # --- cache local persistant ---
     @property
@@ -210,27 +223,59 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         # 2) CLOUD seulement si nécessaire
         list_stale = not self._devices or time.monotonic() - self._devices_ts > DEVICE_LIST_INTERVAL
         missing = [d for d in self._devices if d not in result] if self._devices else []
-        cloud_backoff = bool(result) and time.monotonic() < self._cloud_retry_ts
-        if (list_stale or missing or not result) and not cloud_backoff:
-            try:
-                cloud = await self._login()
-                if list_stale:
-                    await self._refresh_device_list(cloud)
-                for dev_id, dev in self._devices.items():
-                    if dev_id in result:
-                        continue
-                    dps, online, record = await self._cloud_dps(cloud, dev_id)
-                    result[dev_id] = {
-                        "name": dev.name, "product_id": dev.product_id, "online": online,
-                        "dps": dps, "record": record, "path": "cloud",
-                    }
-            except Exception as err:  # noqa: BLE001  (Internet coupé = erreurs réseau aiohttp/timeout)
-                self._cloud = None
+        wait = self._cloud_retry_ts - time.monotonic()
+        if list_stale or missing or not result:
+            if self._auth_failed:
+                # Identifiants refusés : aucun nouvel essai avant la réauthentification.
                 if not result:
-                    raise UpdateFailed(f"Ni local ni cloud : {err!r}") from err
-                # Le local fonctionne : on ne réessaie pas le cloud avant 10 min
-                self._cloud_retry_ts = time.monotonic() + _PROBE_RETRY
-                _LOGGER.info("Cloud indisponible (%r) — lecture locale seulement", err)
+                    raise ConfigEntryAuthFailed("Identifiants INKBIRD refusés")
+            elif wait > 0:
+                if not result:
+                    raise UpdateFailed(
+                        f"Ni local ni cloud ; nouvel essai du cloud dans {int(wait)} s"
+                    )
+            else:
+                try:
+                    cloud = await self._login()
+                    if list_stale:
+                        await self._refresh_device_list(cloud)
+                    for dev_id, dev in self._devices.items():
+                        if dev_id in result:
+                            continue
+                        dps, online, record = await self._cloud_dps(cloud, dev_id)
+                        result[dev_id] = {
+                            "name": dev.name, "product_id": dev.product_id, "online": online,
+                            "dps": dps, "record": record, "path": "cloud",
+                        }
+                    self._cloud_failures = 0
+                    self._cloud_retry_ts = 0.0
+                except TuyaAuthError as err:
+                    # Mot de passe changé, compte fermé... : réessayer ne sert à rien.
+                    self._cloud = None
+                    self._auth_failed = True
+                    if not result:
+                        raise ConfigEntryAuthFailed(str(err)) from err
+                    # Le local fonctionne : les capteurs restent disponibles, et on
+                    # demande quand même la réauthentification.
+                    _LOGGER.warning(
+                        "Identifiants INKBIRD refusés (%s) — lecture locale seulement "
+                        "jusqu'à la réauthentification", err,
+                    )
+                    self._entry.async_start_reauth(self.hass)
+                except Exception as err:  # noqa: BLE001  (Internet coupé = erreurs réseau aiohttp/timeout)
+                    self._cloud = None
+                    # Essais de plus en plus espacés : 2, 4, 8... minutes, 1 heure au plus.
+                    self._cloud_failures += 1
+                    delay = min(SCAN_INTERVAL * 2 ** min(self._cloud_failures, 10), _CLOUD_BACKOFF_MAX)
+                    self._cloud_retry_ts = time.monotonic() + delay
+                    if not result:
+                        raise UpdateFailed(
+                            f"Ni local ni cloud : {err!r} (nouvel essai dans {delay} s)"
+                        ) from err
+                    _LOGGER.info(
+                        "Cloud indisponible (%r) — lecture locale seulement, nouvel essai dans %d s",
+                        err, delay,
+                    )
 
         # 3) Tenter de passer en LOCAL les appareils encore lus par le cloud
         for dev_id, dev in self._devices.items():

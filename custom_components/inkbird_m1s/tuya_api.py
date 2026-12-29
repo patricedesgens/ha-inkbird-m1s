@@ -21,6 +21,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import time
 import uuid
 from collections.abc import Iterator
@@ -112,7 +113,23 @@ _HOME_LIST_ACTIONS = (
 
 
 class TuyaApiError(Exception):
-    """Erreur d'authentification ou de l'API Tuya."""
+    """Erreur de l'API Tuya (réponse refusée, format inattendu...)."""
+
+    def __init__(self, message: str, code: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+class TuyaConnectionError(TuyaApiError):
+    """Le cloud n'a pas répondu correctement (HTTP, réponse illisible) : à réessayer plus tard."""
+
+
+class TuyaAuthError(TuyaApiError):
+    """Le cloud a refusé le courriel ou le mot de passe : inutile de réessayer tel quel."""
+
+
+# Codes de refus qui ne mettent pas en cause les identifiants (limitation, panne côté Tuya).
+_TRANSIENT_CODES = re.compile(r"FREQUENT|TOO_MANY|LIMIT|BUSY|SYSTEM|TIMEOUT|UNAVAILABLE", re.IGNORECASE)
 
 
 # --------------------------------------------------------------------------
@@ -263,17 +280,29 @@ class TuyaClient:
         ) as resp:
             text = await resp.text()
         if resp.status != 200:
-            raise TuyaApiError(f"HTTP {resp.status}")
+            raise TuyaConnectionError(f"HTTP {resp.status}")
 
-        envelope = json.loads(text)
-        if isinstance(envelope.get("result"), str):
-            envelope = unseal(envelope["result"], request_id, self._ecode)
+        try:
+            envelope = json.loads(text)
+            if isinstance(envelope.get("result"), str):
+                envelope = unseal(envelope["result"], request_id, self._ecode)
+        except (ValueError, AttributeError) as err:
+            raise TuyaConnectionError(f"Réponse illisible : {err}") from err
+        if not isinstance(envelope, dict):
+            raise TuyaConnectionError("Réponse inattendue")
         if envelope.get("success") is False or envelope.get("errorCode"):
-            raise TuyaApiError(f"{envelope.get('errorCode')}: {envelope.get('errorMsg')}")
+            code = envelope.get("errorCode")
+            raise TuyaApiError(f"{code}: {envelope.get('errorMsg')}", str(code) if code else None)
         return envelope.get("result")
 
     async def login(self, email: str, password: str, country_code: str = "1") -> None:
-        """Ouvre une session avec le courriel et le mot de passe de l'app INKBIRD."""
+        """Ouvre une session avec le courriel et le mot de passe de l'app INKBIRD.
+
+        Lève :class:`TuyaAuthError` si le cloud refuse les identifiants, et une autre
+        erreur (:class:`TuyaConnectionError`, erreur réseau aiohttp, délai dépassé)
+        si le cloud est injoignable : seule la seconde mérite un nouvel essai.
+        """
+        refused: list[TuyaApiError] = []
         last: Exception | None = None
         for action, version in _LOGIN_ACTIONS:
             try:
@@ -292,15 +321,25 @@ class TuyaClient:
                         "token": tok["token"],
                     },
                 )
-            except (TuyaApiError, KeyError, TypeError, ValueError) as err:
+            except TuyaConnectionError:
+                raise
+            except TuyaApiError as err:
                 _LOGGER.debug("Connexion via %s v%s refusée : %s", action, version, err)
+                refused.append(err)
+                last = err
+                continue
+            except (KeyError, TypeError, ValueError) as err:
+                _LOGGER.debug("Connexion via %s v%s : réponse inattendue : %s", action, version, err)
                 last = err
                 continue
             if isinstance(res, dict) and res.get("sid"):
                 self._sid, self._ecode = res["sid"], res.get("ecode")
                 _LOGGER.debug("Connecté via %s v%s", action, version)
                 return
-        raise TuyaApiError(f"Connexion refusée : {last}")
+            last = TuyaApiError("réponse sans session")
+        if refused and not any(_TRANSIENT_CODES.search(e.code or "") for e in refused):
+            raise TuyaAuthError(f"Connexion refusée : {refused[-1]}", refused[-1].code)
+        raise TuyaApiError(f"Connexion impossible : {last}")
 
     async def list_devices(self) -> list[TuyaDevice]:
         """Tous les appareils de toutes les « maisons » du compte."""

@@ -10,15 +10,24 @@
           "country_code": "Country code (1 = Canada/US)",
           "region": "Tuya region"
         }
+      },
+      "reauth_confirm": {
+        "title": "INKBIRD password",
+        "description": "The INKBIRD cloud rejected the saved password for {email}. Enter the current password of your INKBIRD app account.\n\n{details}",
+        "data": {
+          "password": "Password"
+        }
       }
     },
     "error": {
-      "cannot_connect": "Login rejected. Check email, password, country code and region.",
+      "invalid_auth": "Login rejected. Check email, password, country code and region.",
+      "cannot_connect": "Could not reach the INKBIRD/Tuya cloud. Check the Internet connection and try again.",
       "no_devices": "Logged in, but no devices found on this account. Check the HA log (inkbird_m1s).",
       "unknown": "Unexpected error, see the log."
     },
     "abort": {
-      "already_configured": "This account is already configured."
+      "already_configured": "This account is already configured.",
+      "reauth_successful": "Password updated."
     }
   }
 }

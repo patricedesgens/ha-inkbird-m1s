@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.1 — 2026-12-29
+
+**FR**
+- **Mot de passe masqué** dans le formulaire de configuration (champ de type mot de passe).
+- **Vie privée :** l'attribut `fiche` du capteur « Infos appareil » ne contient plus qu'une liste blanche de champs techniques (`dpName`, `schema`, `schemaExt`, `category`, `categoryCode`, `pv`, `bv`, `verSw`). L'adresse IP, les coordonnées GPS, l'uuid et l'adresse MAC ne sont plus exposés. Les valeurs déjà enregistrées dans l'historique de Home Assistant y restent jusqu'à leur purge.
+- **Identifiants refusés :** si le cloud refuse le courriel ou le mot de passe (mot de passe changé, par exemple), l'intégration cesse de se reconnecter et demande une **réauthentification**. Si la lecture locale fonctionne, les capteurs restent disponibles pendant ce temps.
+- **Erreurs réseau :** les nouveaux essais du cloud sont de plus en plus espacés (2, 4, 8... minutes, 1 heure au plus), même quand la lecture locale ne fonctionne pas.
+- Le formulaire distingue « identifiants refusés » et « cloud injoignable ».
+
+**EN**
+- **Password is masked** in the config form (password-type field).
+- **Privacy:** the `fiche` attribute of the "Infos appareil" sensor now holds only a whitelist of technical fields (`dpName`, `schema`, `schemaExt`, `category`, `categoryCode`, `pv`, `bv`, `verSw`). IP address, GPS coordinates, uuid and MAC address are no longer exposed. Values already stored in the Home Assistant history stay there until purged.
+- **Rejected credentials:** when the cloud rejects the email or password (after a password change, for example), the integration stops logging in and starts a **reauthentication** flow. If local polling works, sensors stay available meanwhile.
+- **Network errors:** cloud retries back off (2, 4, 8... minutes, 1 hour at most), including when local polling is not working.
+- The config form tells "credentials rejected" apart from "cloud unreachable".
+
 ## 0.5.0 — 2026-12-02
 
 **FR**
