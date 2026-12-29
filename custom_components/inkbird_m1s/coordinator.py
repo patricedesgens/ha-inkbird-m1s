@@ -8,6 +8,9 @@
 - Le cloud ne sert ensuite qu'à rafraîchir la liste (1 fois par heure) ou en secours.
 - Identifiants refusés par le cloud : on arrête de se reconnecter et on demande une
   réauthentification. Erreur réseau : nouveaux essais de plus en plus espacés.
+- Session expirée ou révoquée : on la jette et on se reconnecte une fois tout de suite ;
+  si cela échoue encore, mêmes essais espacés (ou réauthentification si le mot de
+  passe est refusé).
 """
 from __future__ import annotations
 
@@ -36,7 +39,9 @@ from .tuya_api import (
     TuyaApiError,
     TuyaAuthError,
     TuyaClient,
+    TuyaConnectionError,
     TuyaDevice,
+    TuyaSessionError,
     connect,
 )
 
@@ -131,7 +136,7 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
         self._entry = entry
         self._cloud: TuyaClient | None = None
         self._devices: dict[str, TuyaDevice] = {}
-        self._devices_ts: float = 0.0
+        self._devices_ts: float | None = None  # dernière liste obtenue du cloud
         self._probe_ts: dict[str, float] = {}
         self._cloud_retry_ts: float = 0.0
         self._cloud_failures: int = 0
@@ -140,7 +145,13 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
     # --- cache local persistant ---
     @property
     def _cache(self) -> dict[str, dict[str, Any]]:
-        return dict(self._entry.data.get(CONF_LAN_CACHE) or {})
+        # Copie des dictionnaires internes aussi : sans cela, les modifications
+        # toucheraient ``entry.data`` sur place et ``async_update_entry`` ne verrait
+        # aucune différence à enregistrer.
+        return {
+            dev_id: dict(c)
+            for dev_id, c in (self._entry.data.get(CONF_LAN_CACHE) or {}).items()
+        }
 
     def _save_cache(self, cache: dict[str, dict[str, Any]]) -> None:
         self.hass.config_entries.async_update_entry(
@@ -192,11 +203,36 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                 dps = dict(r.get("dps") or {})
                 online = bool(r.get("isOnline", online))
                 record.update({k: v for k, v in r.items() if k != "dps"})
+        except (TuyaConnectionError, TuyaSessionError):
+            # Cloud injoignable ou session à rouvrir : c'est à la boucle principale
+            # de se reconnecter ou d'espacer les essais.
+            raise
         except TuyaApiError as err:
             _LOGGER.debug("Cloud : lecture de %s impossible : %s", dev_id, err)
             dps = dict(record.get("dps") or {})
-            self._cloud = None
         return dps, online, record
+
+    @property
+    def _list_stale(self) -> bool:
+        """Vrai tant que le cloud n'a pas fourni de liste, puis une fois par heure."""
+        return (
+            self._devices_ts is None
+            or time.monotonic() - self._devices_ts > DEVICE_LIST_INTERVAL
+        )
+
+    async def _cloud_pass(self, result: dict[str, dict[str, Any]]) -> None:
+        """Un passage complet par le cloud : session, liste si périmée, appareils manquants."""
+        cloud = await self._login()
+        if self._list_stale:
+            await self._refresh_device_list(cloud)
+        for dev_id, dev in self._devices.items():
+            if dev_id in result:
+                continue
+            dps, online, record = await self._cloud_dps(cloud, dev_id)
+            result[dev_id] = {
+                "name": dev.name, "product_id": dev.product_id, "online": online,
+                "dps": dps, "record": record, "path": "cloud",
+            }
 
     # --- boucle principale ---
     async def _async_update_data(self) -> dict[str, dict[str, Any]]:
@@ -221,7 +257,7 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                 }
 
         # 2) CLOUD seulement si nécessaire
-        list_stale = not self._devices or time.monotonic() - self._devices_ts > DEVICE_LIST_INTERVAL
+        list_stale = self._list_stale
         missing = [d for d in self._devices if d not in result] if self._devices else []
         wait = self._cloud_retry_ts - time.monotonic()
         if list_stale or missing or not result:
@@ -236,17 +272,15 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                     )
             else:
                 try:
-                    cloud = await self._login()
-                    if list_stale:
-                        await self._refresh_device_list(cloud)
-                    for dev_id, dev in self._devices.items():
-                        if dev_id in result:
-                            continue
-                        dps, online, record = await self._cloud_dps(cloud, dev_id)
-                        result[dev_id] = {
-                            "name": dev.name, "product_id": dev.product_id, "online": online,
-                            "dps": dps, "record": record, "path": "cloud",
-                        }
+                    try:
+                        await self._cloud_pass(result)
+                    except TuyaSessionError as err:
+                        # Session expirée ou révoquée : on la jette et on se reconnecte
+                        # une seule fois. Un mot de passe refusé lève TuyaAuthError ;
+                        # un second échec passe aux essais espacés ci-dessous.
+                        _LOGGER.debug("Session cloud refusée (%s) : reconnexion", err)
+                        self._cloud = None
+                        await self._cloud_pass(result)
                     self._cloud_failures = 0
                     self._cloud_retry_ts = 0.0
                 except TuyaAuthError as err:

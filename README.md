@@ -1,7 +1,7 @@
 # Inkbird M1S — Home Assistant
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
-![Version](https://img.shields.io/badge/version-0.5.1-blue)
+![Version](https://img.shields.io/badge/version-0.5.2-blue)
 ![IoT class](https://img.shields.io/badge/IoT-local%20first-brightgreen)
 
 **[Français](#français) · [English](#english)**

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.2 — 2026-12-29
+
+**FR**
+- **Session cloud expirée ou révoquée :** elle est maintenant détectée (`USER_SESSION_INVALID`...). L'intégration jette la session et se reconnecte une fois tout de suite ; si le mot de passe a changé, la **réauthentification** démarre. Avant, la liste horaire des appareils revenait vide sans erreur : la liste était redemandée à chaque minute, la réauthentification ne démarrait jamais et le secours par le cloud ne fonctionnait plus jusqu'au rechargement de l'intégration.
+- **Liste des appareils :** les erreurs HTTP et les erreurs de session ne sont plus avalées. Une erreur est levée si aucun appel de liste des maisons ou de liste des appareils n'a répondu ; la liste connue est alors conservée et les nouveaux essais sont espacés (2, 4, 8... minutes, 1 heure au plus). Une liste vide n'est acceptée que si le cloud a réellement répondu.
+- **Lecture par le cloud :** une erreur HTTP ou de session pendant la lecture d'un appareil suit le même chemin (reconnexion ou essais espacés) au lieu de renvoyer d'anciennes valeurs.
+- **Cache local :** une nouvelle clé locale ou une nouvelle adresse IP est maintenant bien enregistrée dans l'entrée de configuration. La copie du cache modifiait `entry.data` sur place et Home Assistant n'y voyait aucun changement.
+
+**EN**
+- **Expired or revoked cloud session:** now detected (`USER_SESSION_INVALID`...). The integration drops the session and logs in again once right away; if the password changed, the **reauthentication** flow starts. Previously the hourly device list came back empty without an error: the list was requested again every minute, reauthentication never started, and the cloud fallback stopped working until the integration was reloaded.
+- **Device list:** HTTP errors and session errors are no longer swallowed. An error is raised when every home list call or every device list call failed; the known list is then kept and retries back off (2, 4, 8... minutes, 1 hour at most). An empty list is only accepted when the cloud really answered.
+- **Cloud reads:** an HTTP or session error while reading a device follows the same path (new login or back-off) instead of returning old values.
+- **Local cache:** a new local key or a new IP address is now saved to the config entry. The cache copy used to change `entry.data` in place, so Home Assistant saw no difference.
+
 ## 0.5.1 — 2026-12-29
 
 **FR**
