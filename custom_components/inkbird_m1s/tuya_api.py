@@ -128,8 +128,15 @@ class TuyaAuthError(TuyaApiError):
     """Le cloud a refusé le courriel ou le mot de passe : inutile de réessayer tel quel."""
 
 
+class TuyaSessionError(TuyaApiError):
+    """La session n'est plus acceptée (expirée, révoquée) : il faut se reconnecter."""
+
+
 # Codes de refus qui ne mettent pas en cause les identifiants (limitation, panne côté Tuya).
 _TRANSIENT_CODES = re.compile(r"FREQUENT|TOO_MANY|LIMIT|BUSY|SYSTEM|TIMEOUT|UNAVAILABLE", re.IGNORECASE)
+# Codes renvoyés quand la session envoyée n'est plus valide (USER_SESSION_INVALID,
+# USER_SESSION_LOSS...).
+_SESSION_CODES = re.compile(r"SESSION|NOT_LOGIN|NEED_LOGIN", re.IGNORECASE)
 
 
 # --------------------------------------------------------------------------
@@ -291,8 +298,14 @@ class TuyaClient:
         if not isinstance(envelope, dict):
             raise TuyaConnectionError("Réponse inattendue")
         if envelope.get("success") is False or envelope.get("errorCode"):
-            code = envelope.get("errorCode")
-            raise TuyaApiError(f"{code}: {envelope.get('errorMsg')}", str(code) if code else None)
+            code = str(envelope.get("errorCode") or "") or None
+            message = f"{code}: {envelope.get('errorMsg')}"
+            if "sid" in params and code and _SESSION_CODES.search(code):
+                # Session expirée ou révoquée : on l'oublie, pour que ``logged_in``
+                # redevienne faux et que l'appelant se reconnecte.
+                self._sid = self._ecode = None
+                raise TuyaSessionError(message, code)
+            raise TuyaApiError(message, code)
         return envelope.get("result")
 
     async def login(self, email: str, password: str, country_code: str = "1") -> None:
@@ -342,43 +355,74 @@ class TuyaClient:
         raise TuyaApiError(f"Connexion impossible : {last}")
 
     async def list_devices(self) -> list[TuyaDevice]:
-        """Tous les appareils de toutes les « maisons » du compte."""
+        """Tous les appareils de toutes les « maisons » du compte.
+
+        Les apps OEM n'exposent pas toutes les mêmes actions : une action refusée
+        est normale et on passe à la suivante. En revanche :
+
+        * :class:`TuyaConnectionError` et :class:`TuyaSessionError` remontent tout de
+          suite (cloud injoignable, session à rouvrir) ;
+        * si aucune action de liste des maisons n'a répondu, ou si aucune action de
+          liste des appareils n'a répondu, la dernière erreur est levée.
+
+        Une liste vide n'est donc renvoyée que si le cloud a réellement répondu
+        qu'il n'y a aucun appareil.
+        """
         if not self._sid:
-            raise TuyaApiError("Pas de session")
+            raise TuyaSessionError("Pas de session")
         gids: list[str] = []
+        answered = False
+        last: TuyaApiError | None = None
         for action, version in _HOME_LIST_ACTIONS:
             try:
                 homes = await self.request(action, version)
+            except (TuyaConnectionError, TuyaSessionError):
+                raise
             except TuyaApiError as err:
                 _LOGGER.debug("%s v%s : %s", action, version, err)
+                last = err
                 continue
+            answered = True
             for home in homes if isinstance(homes, list) else []:
                 gid = home.get("groupId") or home.get("gid") or home.get("id")
                 if gid is not None and str(gid) not in gids:
                     gids.append(str(gid))
             if gids:
                 break
+        if not answered:
+            raise TuyaApiError(f"Liste des maisons impossible : {last}", last.code if last else None)
 
         found: dict[str, TuyaDevice] = {}
+        answered = False
+        last = None
         for gid in gids:
             for action, version in _DEVICE_LIST_ACTIONS:
                 try:
                     result = await self.request(action, version, query={"gid": gid})
+                except (TuyaConnectionError, TuyaSessionError):
+                    raise
                 except TuyaApiError as err:
                     _LOGGER.debug("%s v%s : %s", action, version, err)
+                    last = err
                     continue
+                answered = True
                 for rec in _device_records(result):
                     dev = TuyaDevice.from_record(rec)
                     if dev.dev_id and dev.dev_id not in found:
                         found[dev.dev_id] = dev
             try:
                 shared = await self.request("thing.m.my.shared.device.list", "1.0", {"gid": gid})
-            except TuyaApiError:
+            except (TuyaConnectionError, TuyaSessionError):
+                raise
+            except TuyaApiError as err:
+                _LOGGER.debug("thing.m.my.shared.device.list v1.0 : %s", err)
                 shared = None
             for rec in _device_records(shared):
                 dev = TuyaDevice.from_record(rec)
                 if dev.dev_id and dev.dev_id not in found:
                     found[dev.dev_id] = dev
+        if gids and not answered:
+            raise TuyaApiError(f"Liste des appareils impossible : {last}", last.code if last else None)
         _LOGGER.debug("Appareils du compte : %s", [d.name for d in found.values()])
         return list(found.values())
 
