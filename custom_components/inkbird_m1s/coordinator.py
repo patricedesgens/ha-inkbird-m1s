@@ -311,6 +311,11 @@ class InkbirdM1SCoordinator(DataUpdateCoordinator[dict[str, dict[str, Any]]]):
                         err, delay,
                     )
 
+        # Le passage par le cloud a pu enregistrer une nouvelle clé locale : on relit le
+        # cache, sinon un enregistrement plus bas (nouvelle IP, nouvel appareil local)
+        # réécrirait l'ancienne clé jusqu'au prochain rafraîchissement de la liste.
+        cache = self._cache
+
         # 3) Tenter de passer en LOCAL les appareils encore lus par le cloud
         for dev_id, dev in self._devices.items():
             if dev_id in cache or not dev.local_key:

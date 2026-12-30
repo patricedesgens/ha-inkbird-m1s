@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.3 — 2026-12-29
+
+**FR**
+- **Cache local :** le cache est relu après le passage par le cloud. Avant, si le rafraîchissement horaire enregistrait une nouvelle clé locale et qu'une nouvelle adresse IP était trouvée dans le même cycle, l'ancienne clé était réécrite jusqu'au rafraîchissement suivant.
+
+**EN**
+- **Local cache:** the cache is read again after the cloud pass. Previously, when the hourly refresh saved a new local key and a new IP address was found in the same cycle, the old key was written back until the next refresh.
+
 ## 0.5.2 — 2026-12-29
 
 **FR**
